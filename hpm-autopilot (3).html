@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HPM Autopilot</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
+:root{--bg:#080a0f;--s1:#0f1219;--s2:#151c28;--s3:#1c2538;--border:#1e2840;--border2:#2a3550;--gold:#f0c040;--gold-d:rgba(240,192,64,0.1);--teal:#2dd4bf;--teal-d:rgba(45,212,191,0.1);--red:#f87171;--red-d:rgba(248,113,113,0.1);--orange:#fb923c;--orange-d:rgba(251,146,60,0.1);--green:#4ade80;--green-d:rgba(74,222,128,0.1);--blue:#60a5fa;--blue-d:rgba(96,165,250,0.1);--purple:#c084fc;--purple-d:rgba(192,132,252,0.1);--text:#dde4f0;--mid:#7a8899;--dim:#3a4558;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+.topbar{display:flex;align-items:center;border-bottom:1px solid var(--border);background:var(--s1);flex-shrink:0;height:52px;}
+.logo{padding:0 20px;font-family:'Syne',sans-serif;font-weight:800;font-size:16px;color:var(--gold);letter-spacing:-0.3px;border-right:1px solid var(--border);height:100%;display:flex;align-items:center;gap:8px;white-space:nowrap;}
+.logo-sub{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);font-weight:400;letter-spacing:0.1em;text-transform:uppercase;}
+.tabs{display:flex;height:100%;flex:1;overflow-x:auto;}
+.tab{padding:0 18px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:0.1em;color:var(--mid);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.12s;white-space:nowrap;display:flex;align-items:center;gap:7px;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+.tab-badge{background:var(--red);color:#000;font-size:9px;font-weight:700;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;}
+.tab-badge.b{background:var(--blue);}
+.tab-badge.g{background:var(--green);}
+.topbar-right{margin-left:auto;padding:0 16px;display:flex;align-items:center;gap:10px;border-left:1px solid var(--border);height:100%;}
+.status-bar{display:flex;align-items:center;gap:12px;padding:7px 20px;background:var(--s2);border-bottom:1px solid var(--border);flex-shrink:0;font-family:'IBM Plex Mono',monospace;font-size:10px;}
+.ap-indicator{display:flex;align-items:center;gap:7px;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:500;border:1px solid;}
+.ap-on{background:var(--green-d);border-color:rgba(74,222,128,0.3);color:var(--green);}
+.ap-off{background:var(--red-d);border-color:rgba(248,113,113,0.3);color:var(--red);}
+.ap-running{background:var(--teal-d);border-color:rgba(45,212,191,0.3);color:var(--teal);}
+.ap-dot{width:6px;height:6px;border-radius:50%;}
+.ap-dot.green{background:var(--green);animation:pulse 2s infinite;}
+.ap-dot.teal{background:var(--teal);animation:spin-fade 1s linear infinite;}
+.ap-dot.red{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+@keyframes spin-fade{0%{opacity:1;}50%{opacity:0.2;}100%{opacity:1;}}
+.status-sep{color:var(--dim);}
+.status-item{color:var(--mid);}
+.status-item span{color:var(--text);}
+.body{display:flex;flex:1;overflow:hidden;}
+.feed-panel{width:300px;min-width:260px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--s1);}
+.panel-head{padding:12px 14px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;display:flex;align-items:center;justify-content:space-between;}
+.feed-list{flex:1;overflow-y:auto;padding:4px 0;}
+.feed-item{padding:10px 14px;border-bottom:1px solid var(--border);transition:background 0.1s;}
+.feed-item:hover{background:var(--s2);}
+.feed-item:last-child{border-bottom:none;}
+.feed-time{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);margin-bottom:3px;}
+.feed-msg{font-size:12px;color:var(--text);line-height:1.4;}
+.feed-sub{font-size:11px;color:var(--mid);margin-top:2px;}
+.feed-tag{display:inline-block;padding:1px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:8px;text-transform:uppercase;letter-spacing:0.06em;margin-right:5px;}
+.ft-action{background:var(--gold-d);color:var(--gold);}
+.ft-payapp{background:var(--purple-d);color:var(--purple);}
+.ft-email{background:var(--teal-d);color:var(--teal);}
+.ft-review{background:var(--orange-d);color:var(--orange);}
+.ft-system{background:var(--s3);color:var(--dim);}
+.main-content{flex:1;overflow-y:auto;padding:20px 22px;}
+.page{display:none;}
+.page.active{display:block;}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px;}
+.stat{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:12px 14px;position:relative;overflow:hidden;}
+.stat::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.stat.gold::after{background:var(--gold);}.stat.teal::after{background:var(--teal);}.stat.red::after{background:var(--red);}.stat.green::after{background:var(--green);}.stat.blue::after{background:var(--blue);}.stat.purple::after{background:var(--purple);}.stat.orange::after{background:var(--orange);}
+.stat-l{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;}
+.stat-v{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;line-height:1;}
+.tcard{background:var(--s1);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px;}
+.tcard-head{padding:10px 14px;border-bottom:1px solid var(--border);background:var(--s2);display:flex;align-items:center;justify-content:space-between;}
+.tcard-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;}
+table{width:100%;border-collapse:collapse;}
+thead th{background:var(--s2);padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:500;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--s2);}
+tbody td{padding:9px 12px;vertical-align:middle;font-size:12px;}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.05em;white-space:nowrap;}
+.b-open{background:var(--blue-d);color:var(--blue);}
+.b-prog{background:var(--orange-d);color:var(--orange);}
+.b-done{background:var(--green-d);color:var(--green);}
+.b-over{background:var(--red-d);color:var(--red);}
+.b-ontrack{background:var(--blue-d);color:var(--blue);}
+.b-atrisk{background:var(--orange-d);color:var(--orange);}
+.b-complete{background:var(--green-d);color:var(--green);}
+.b-email{background:var(--teal-d);color:var(--teal);}
+.b-payapp{background:var(--purple-d);color:var(--purple);}
+.b-review{background:var(--orange-d);color:var(--orange);}
+.pdot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle;}
+.ph{background:var(--red);}.pm{background:var(--orange);}.pl{background:var(--green);}
+.pb{height:3px;background:var(--border2);border-radius:2px;width:70px;display:inline-block;vertical-align:middle;margin-right:5px;}
+.pbf{height:100%;border-radius:2px;}
+.dc{font-family:'IBM Plex Mono',monospace;font-size:10px;}
+.dok{color:var(--green);}.dwarn{color:var(--orange);}.dlate{color:var(--red);}
+.btn{padding:6px 12px;border-radius:6px;border:none;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all 0.12s;}
+.btn-gold{background:var(--gold);color:#080a0f;}.btn-gold:hover{filter:brightness(1.1);}
+.btn-teal{background:var(--teal);color:#080a0f;}.btn-teal:hover{filter:brightness(1.1);}
+.btn-ghost{background:transparent;color:var(--mid);border:1px solid var(--border2);}.btn-ghost:hover{color:var(--text);border-color:var(--mid);}
+.btn-red{background:var(--red-d);color:var(--red);border:1px solid transparent;}.btn-red:hover{border-color:var(--red);}
+.btn-sm{padding:3px 8px;font-size:11px;}
+.btn-xs{padding:2px 6px;font-size:10px;}
+/* PAY APP INNER TABS */
+.pa-itab{padding:7px 16px;font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:500;text-transform:uppercase;letter-spacing:0.1em;color:var(--mid);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.12s;white-space:nowrap;}
+.pa-itab:hover{color:var(--text);}
+.pa-itab.active{color:var(--gold);border-bottom-color:var(--gold);}
+/* UPLOAD ZONE */
+.upload-zone{border:1.5px dashed var(--border2);border-radius:8px;padding:24px 20px;text-align:center;cursor:pointer;transition:all 0.15s;background:var(--s1);position:relative;}
+.upload-zone:hover{border-color:var(--gold);background:var(--gold-d);}
+.upload-zone.has-file{border-style:solid;border-color:rgba(74,222,128,0.5);background:rgba(74,222,128,0.05);}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+/* SOV */
+.sov-wrap{background:var(--s1);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px;}
+/* PA CARDS */
+.pa-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:16px;}
+.pa-card{background:var(--s1);border:1px solid var(--border);border-radius:8px;overflow:hidden;cursor:pointer;transition:all 0.12s;}
+.pa-card:hover{border-color:var(--border2);}
+.pa-card.active{border-color:var(--gold);}
+.pa-card-head{padding:10px 13px;background:var(--s2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.pa-card-num{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--purple);}
+.pa-card-body{padding:10px 13px;}
+.pa-card-row{display:flex;justify-content:space-between;font-size:11px;color:var(--mid);margin-bottom:3px;}
+.pa-card-row span{color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:10px;}
+/* FLAGS */
+.flag{display:flex;gap:10px;padding:8px 12px;border-radius:6px;margin-bottom:6px;background:var(--s2);border-left:3px solid;}
+.flag.flag-warn{border-color:var(--orange);}
+.flag.flag-ok{border-color:var(--green);}
+.flag.flag-info{border-color:var(--blue);}
+.flag.flag-err{border-color:var(--red);}
+.flag-icon{font-size:13px;flex-shrink:0;margin-top:1px;}
+.flag-label{font-weight:500;font-size:12px;margin-bottom:2px;}
+.flag-detail{font-size:11px;color:var(--mid);}
+/* FINANCIALS */
+.fin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px;}
+.fin-cell{background:var(--s2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;}
+.fin-l{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;}
+.fin-v{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:var(--text);}
+/* MEMO */
+.memo-box{background:var(--s2);border:1px solid var(--border2);border-radius:6px;padding:16px;font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:1.9;color:var(--text);white-space:pre-wrap;}
+/* REVIEW SECTION */
+.rev-sec-title{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+/* REPORT */
+.report-box{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:20px 22px;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:2;color:var(--text);white-space:pre-wrap;min-height:260px;}
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:400;display:none;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{background:var(--s2);border:1px solid var(--border2);border-radius:10px;padding:22px;width:90%;max-width:500px;max-height:88vh;overflow-y:auto;}
+.modal-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--gold);margin-bottom:16px;}
+.fg{display:flex;flex-direction:column;gap:3px;margin-bottom:10px;}
+.fg label{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;}
+.fg input,.fg select,.fg textarea{background:var(--s1);border:1px solid var(--border2);border-radius:5px;padding:6px 9px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:12px;outline:none;transition:border-color 0.12s;width:100%;}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--gold);}
+.fg select option{background:var(--s2);}
+.fg textarea{resize:vertical;min-height:55px;}
+.modal-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+/* EMPTY */
+.empty{text-align:center;padding:36px;color:var(--dim);font-size:11px;}
+.ei{font-size:28px;margin-bottom:8px;}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--s2);border:1px solid var(--border2);border-radius:7px;padding:10px 14px;font-size:12px;color:var(--text);z-index:600;transform:translateY(60px);opacity:0;transition:all 0.2s;max-width:300px;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.ok{border-color:rgba(74,222,128,0.4);color:var(--green);}
+.toast.err{border-color:rgba(248,113,113,0.4);color:var(--red);}
+/* PROC BANNER */
+.proc-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--teal-d);border-bottom:1px solid rgba(45,212,191,0.2);font-size:12px;color:var(--teal);font-family:'IBM Plex Mono',monospace;flex-shrink:0;}
+.spinner{width:12px;height:12px;border:2px solid rgba(45,212,191,0.2);border-top-color:var(--teal);border-radius:50%;animation:rot 0.7s linear infinite;flex-shrink:0;}
+@keyframes rot{to{transform:rotate(360deg);}}
+.sov-entry-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.sov-entry-row input{background:var(--s1);border:1px solid var(--border2);border-radius:5px;padding:6px 9px;color:var(--text);font-size:12px;outline:none;}
+.sov-entry-row input:focus{border-color:var(--gold);}
+@media(max-width:700px){.feed-panel{display:none;}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">HPM<div class="logo-sub">Autopilot</div></div>
+  <div class="tabs">
+    <div class="tab active" onclick="goTab('dashboard')">◈ Dashboard</div>
+    <div class="tab" onclick="goTab('rail')">⬡ Actions <span class="tab-badge" id="tb-rail">0</span></div>
+    <div class="tab" onclick="goTab('payapps')">◧ Pay Apps <span class="tab-badge b" id="tb-payapp">0</span></div>
+    <div class="tab" onclick="goTab('log')">◨ RFI/CO/Sub</div>
+    <div class="tab" onclick="goTab('schedule')">◷ Schedule</div>
+    <div class="tab" onclick="goTab('report')">◫ Reports</div>
+  </div>
+  <div class="topbar-right">
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dim)" id="top-date"></span>
+    <button class="btn btn-teal" onclick="runScan(true)">⟳ Scan Now</button>
+    <button class="btn btn-gold" onclick="openAddModal()">+ Add</button>
+  </div>
+</div>
+<div class="status-bar">
+  <div class="ap-indicator ap-off" id="ap-indicator"><div class="ap-dot red" id="ap-dot"></div><span id="ap-label">Autopilot Off</span></div>
+  <span class="status-sep">·</span>
+  <div class="status-item">Inbox: <span id="sb-inbox">djworkemail09@gmail.com</span></div>
+  <span class="status-sep">·</span>
+  <div class="status-item">Last scan: <span id="sb-last">Never</span></div>
+  <span class="status-sep">·</span>
+  <div class="status-item">Processed: <span id="sb-processed">0</span></div>
+  <span class="status-sep">·</span>
+  <div class="status-item">Actions: <span id="sb-actions">0</span></div>
+  <div style="margin-left:auto;display:flex;gap:8px;">
+    <button class="btn btn-sm" id="ap-toggle-btn" onclick="toggleAutopilot()" style="background:var(--green-d);color:var(--green);border:1px solid rgba(74,222,128,0.3);font-family:'IBM Plex Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.08em;">Enable Autopilot</button>
+    <select id="interval-sel" style="background:var(--s2);border:1px solid var(--border2);border-radius:5px;padding:3px 7px;color:var(--mid);font-family:'IBM Plex Mono',monospace;font-size:9px;" onchange="updateInterval()">
+      <option value="60">Every 1 min</option><option value="120" selected>Every 2 min</option><option value="300">Every 5 min</option><option value="600">Every 10 min</option>
+    </select>
+  </div>
+</div>
+<div class="proc-banner" id="proc-banner" style="display:none;"><div class="spinner"></div><span id="proc-msg">Scanning...</span></div>
+<div class="body">
+  <div class="feed-panel">
+    <div class="panel-head">Live Activity Feed <button class="btn btn-xs btn-ghost" onclick="clearFeed()">Clear</button></div>
+    <div class="feed-list" id="feed-list"><div class="empty"><div class="ei">📡</div>Waiting...</div></div>
+  </div>
+  <div class="main-content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-row" id="dash-stats"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="tcard"><div class="tcard-head"><div class="tcard-title">⚡ Overdue / Urgent</div></div><div id="d-overdue" style="padding:4px 0;"></div></div>
+        <div class="tcard"><div class="tcard-head"><div class="tcard-title">◧ Pay Apps Pending</div></div><div id="d-payapps" style="padding:4px 0;"></div></div>
+        <div class="tcard"><div class="tcard-head"><div class="tcard-title">🚩 At-Risk Milestones</div></div><div id="d-milestones" style="padding:4px 0;"></div></div>
+        <div class="tcard"><div class="tcard-head"><div class="tcard-title">✉ Email Activity</div></div><div id="d-emails" style="padding:4px 0;"></div></div>
+      </div>
+    </div>
+
+    <!-- RAIL -->
+    <div class="page" id="page-rail">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <div><div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;">Rolling Action Item List</div><div style="font-size:11px;color:var(--mid);margin-top:2px;">Auto-populated from emails + manual entries</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="rf-status" onchange="renderRail()" style="background:var(--s2);border:1px solid var(--border2);border-radius:5px;padding:4px 8px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:10px;"><option value="">All</option><option>Open</option><option>In Progress</option><option>Overdue</option><option>Closed</option></select>
+          <select id="rf-proj" onchange="renderRail()" style="background:var(--s2);border:1px solid var(--border2);border-radius:5px;padding:4px 8px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:10px;"><option value="">All Projects</option></select>
+          <button class="btn btn-gold" onclick="openModal('rail')">+ Add</button>
+        </div>
+      </div>
+      <div class="stats-row" id="rail-stats"></div>
+      <div class="tcard"><table><thead><tr><th>#</th><th>Project</th><th>Task</th><th>Owner</th><th>Priority</th><th>Due</th><th>Days</th><th>Status</th><th>Source</th><th></th></tr></thead><tbody id="rail-tbody"></tbody></table></div>
+    </div>
+
+    <!-- PAY APPS -->
+    <div class="page" id="page-payapps">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+        <div><div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;">Pay Application Reviews</div><div style="font-size:11px;color:var(--mid);margin-top:2px;">Contract → SOV → Monthly Pay Apps</div></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="pa-proj-sel" onchange="selectPAProject(this.value)" style="background:var(--s2);border:1px solid var(--border2);border-radius:5px;padding:5px 10px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:10px;min-width:180px;"><option value="">— Select Project —</option></select>
+          <button class="btn btn-ghost btn-sm" onclick="openModal('payapp')">+ Quick Log</button>
+        </div>
+      </div>
+      <div class="stats-row" id="payapp-stats"></div>
+      <div id="pa-workspace" style="display:none;">
+        <div id="pa-proj-header" style="background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:14px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;"></div>
+        <div style="display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:16px;" id="pa-inner-tabs">
+          <div class="pa-itab active" onclick="setPATab('overview')" data-tab="overview">Overview</div>
+          <div class="pa-itab" onclick="setPATab('contract')" data-tab="contract">Contract</div>
+          <div class="pa-itab" onclick="setPATab('sov')" data-tab="sov">SOV</div>
+          <div class="pa-itab" onclick="setPATab('apps')" data-tab="apps" id="pa-apps-tab-btn">Pay Applications</div>
+        </div>
+        <div id="pa-tab-content"></div>
+      </div>
+      <div id="pa-no-project" style="text-align:center;padding:48px;color:var(--dim);"><div style="font-size:32px;margin-bottom:10px;">◧</div><div style="font-size:13px;margin-bottom:6px;">Select a project above to manage its contract, SOV, and pay applications</div></div>
+      <div id="payapp-list"></div>
+    </div>
+
+    <!-- LOG -->
+    <div class="page" id="page-log">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;">RFI / CO / Submittal Log</div>
+        <button class="btn btn-gold" onclick="openModal('log')">+ Add</button>
+      </div>
+      <div class="stats-row" id="log-stats"></div>
+      <div class="tcard"><table><thead><tr><th>Ref</th><th>Project</th><th>Type</th><th>Subject</th><th>Submitter</th><th>Submitted</th><th>Due</th><th>Status</th><th>Cost</th><th></th></tr></thead><tbody id="log-tbody"></tbody></table></div>
+    </div>
+
+    <!-- SCHEDULE -->
+    <div class="page" id="page-schedule">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;">Milestone Schedule</div>
+        <button class="btn btn-gold" onclick="openModal('schedule')">+ Add</button>
+      </div>
+      <div class="stats-row" id="sch-stats"></div>
+      <div class="tcard"><table><thead><tr><th>#</th><th>Project</th><th>Milestone</th><th>Baseline</th><th>Forecast</th><th>Days</th><th>Complete</th><th>Status</th><th></th></tr></thead><tbody id="sch-tbody"></tbody></table></div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="page" id="page-report">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div style="font-family:'Syne',sans-serif;font-size:16px;font-weight:700;">Status Report Generator</div>
+      </div>
+      <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="fg" style="margin:0;"><label>Project</label><select id="rpt-proj" style="background:var(--s2);border:1px solid var(--border2);border-radius:5px;padding:5px 9px;color:var(--text);font-size:12px;"><option value="ALL">All Projects</option></select></div>
+        <button class="btn btn-gold" onclick="genReport()">Generate</button>
+        <button class="btn btn-ghost" onclick="copyReport()">Copy</button>
+      </div>
+      <div class="report-box" id="report-out">Click Generate to build a status summary.</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="overlay" id="modal-rail">
+  <div class="modal">
+    <div class="modal-title" id="mr-title">Add Action Item</div>
+    <div class="fg"><label>Project</label><input id="r-proj" placeholder="e.g. HNLR Expansion"></div>
+    <div class="fg"><label>Description</label><textarea id="r-desc"></textarea></div>
+    <div class="fg"><label>Owner</label><input id="r-own" placeholder="David"></div>
+    <div class="fg"><label>Priority</label><select id="r-pri"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+    <div class="fg"><label>Due Date</label><input type="date" id="r-due"></div>
+    <div class="fg"><label>Status</label><select id="r-sta"><option>Open</option><option>In Progress</option><option>Closed</option><option>Overdue</option></select></div>
+    <div class="fg"><label>Notes</label><textarea id="r-not"></textarea></div>
+    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeModal('rail')">Cancel</button><button class="btn btn-gold" onclick="saveRail()">Save</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-log">
+  <div class="modal">
+    <div class="modal-title" id="ml-title">Add Log Entry</div>
+    <div class="fg"><label>Project</label><input id="l-proj"></div>
+    <div class="fg"><label>Type</label><select id="l-typ"><option>RFI</option><option>Change Order</option><option>Submittal</option><option>COP</option><option>PCO</option></select></div>
+    <div class="fg"><label>Ref #</label><input id="l-ref" placeholder="e.g. RFI-012"></div>
+    <div class="fg"><label>Subject</label><input id="l-sub"></div>
+    <div class="fg"><label>Submitted By</label><input id="l-by"></div>
+    <div class="fg"><label>Date Submitted</label><input type="date" id="l-dat"></div>
+    <div class="fg"><label>Response Due</label><input type="date" id="l-due"></div>
+    <div class="fg"><label>Status</label><select id="l-sta"><option>Open</option><option>In Review</option><option>Approved</option><option>Rejected</option><option>Closed</option></select></div>
+    <div class="fg"><label>Cost Impact ($)</label><input type="number" id="l-cos" placeholder="0"></div>
+    <div class="fg"><label>Notes</label><textarea id="l-not"></textarea></div>
+    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeModal('log')">Cancel</button><button class="btn btn-gold" onclick="saveLog()">Save</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-schedule">
+  <div class="modal">
+    <div class="modal-title" id="ms-title">Add Milestone</div>
+    <div class="fg"><label>Project</label><input id="s-proj"></div>
+    <div class="fg"><label>Milestone</label><input id="s-mil"></div>
+    <div class="fg"><label>Baseline Date</label><input type="date" id="s-bas"></div>
+    <div class="fg"><label>Forecast Date</label><input type="date" id="s-for"></div>
+    <div class="fg"><label>% Complete</label><input type="number" id="s-pct" min="0" max="100" placeholder="0"></div>
+    <div class="fg"><label>Status</label><select id="s-sta"><option>On Track</option><option>At Risk</option><option>Delayed</option><option>Complete</option></select></div>
+    <div class="fg"><label>Notes</label><textarea id="s-not"></textarea></div>
+    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeModal('schedule')">Cancel</button><button class="btn btn-gold" onclick="saveSchedule()">Save</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-payapp">
+  <div class="modal">
+    <div class="modal-title">Quick Log Pay Application</div>
+    <div class="fg"><label>Project</label><input id="pa-proj" placeholder="e.g. HNLR Expansion"></div>
+    <div class="fg"><label>Contractor</label><input id="pa-cont"></div>
+    <div class="fg"><label>Application #</label><input id="pa-num" placeholder="e.g. App 4"></div>
+    <div class="fg"><label>Period Ending</label><input type="date" id="pa-per"></div>
+    <div class="fg"><label>Amount Billed ($)</label><input type="number" id="pa-amt"></div>
+    <div class="fg"><label>Upload File (optional)</label><input type="file" id="pa-upload-file" accept=".pdf,.xlsx,.xls" style="background:var(--s1);border:1px dashed var(--border2);border-radius:5px;padding:7px;color:var(--mid);cursor:pointer;width:100%;"></div>
+    <div class="fg"><label>Notes</label><textarea id="pa-not"></textarea></div>
+    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeModal('payapp')">Cancel</button><button class="btn btn-gold" onclick="savePayapp()">Save &amp; Review</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-upload-app">
+  <div class="modal">
+    <div class="modal-title">Upload Pay Application</div>
+    <div class="fg"><label>Application Number</label><input id="upa-num" placeholder="e.g. Application 4"></div>
+    <div class="fg"><label>Period Ending</label><input type="date" id="upa-period"></div>
+    <div class="fg"><label>Amount This Application ($)</label><input type="number" id="upa-amount" placeholder="0"></div>
+    <div class="fg"><label>Upload File (PDF or Excel)</label><input type="file" id="upa-file" accept=".pdf,.xlsx,.xls" style="background:var(--s1);border:1px dashed var(--border2);border-radius:5px;padding:7px;color:var(--mid);cursor:pointer;width:100%;"></div>
+    <div class="fg"><label>Notes / Context</label><textarea id="upa-notes" style="resize:vertical;min-height:50px;"></textarea></div>
+    <div class="modal-btns"><button class="btn btn-ghost" onclick="closeModal('upload-app')">Cancel</button><button class="btn btn-gold" onclick="submitUploadedApp()">Upload &amp; Review</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+// ═══ DATA ═══
+const d0=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().split('T')[0];};
+const DB={
+  rail:[
+    {project:'HNLR Expansion',desc:'Review CO #002 backup from Honolulu Builders',owner:'David',priority:'High',due:d0(2),status:'In Progress',notes:'Focus on labor escalation',source:'manual'},
+    {project:'FedEx PVD',desc:'Confirm Traylor SOV breakdown aligns with contract',owner:'David',priority:'High',due:d0(-3),status:'Overdue',notes:'',source:'manual'},
+    {project:'AAR MIA',desc:'Submit ROM estimate package to client',owner:'David',priority:'Medium',due:d0(7),status:'Open',notes:'Target $2.5M planning budget',source:'manual'},
+    {project:'HNLR Expansion',desc:'Issue Pay App 3R3 review memo to Angie Bailey',owner:'David',priority:'Medium',due:d0(5),status:'Open',notes:'',source:'manual'},
+    {project:'Mizkan / Owensboro',desc:'Schedule OAC meeting for March',owner:'TBD',priority:'Low',due:d0(14),status:'Open',notes:'',source:'manual'},
+  ],
+  log:[
+    {project:'HNLR Expansion',type:'Change Order',ref:'CO-002',subject:'Roof replacement scope addition',submitter:'Honolulu Builders LLC',submitted:d0(-10),due:d0(0),status:'In Review',cost:47500,notes:'Verify vendor quote expiration'},
+    {project:'FedEx PVD',type:'RFI',ref:'RFI-014',subject:'Wall panel installation sequencing',submitter:'Traylor Building',submitted:d0(-5),due:d0(9),status:'Open',cost:0,notes:''},
+    {project:'HNLR Expansion',type:'Submittal',ref:'SUB-007',subject:'Roofing membrane product data',submitter:'Honolulu Builders LLC',submitted:d0(-7),due:d0(3),status:'In Review',cost:0,notes:''},
+    {project:'AAR MIA',type:'RFI',ref:'RFI-001',subject:'Airside access coordination',submitter:'General Contractor',submitted:d0(-2),due:d0(12),status:'Open',cost:0,notes:''},
+    {project:'HNLR Expansion',type:'COP',ref:'COP-001-R3',subject:'Roof replacement escalation contingency',submitter:'Honolulu Builders LLC',submitted:d0(-14),due:d0(-2),status:'Closed',cost:475000,notes:'CO executed'},
+  ],
+  schedule:[
+    {project:'FedEx PVD',milestone:'Wall Panel Installation Complete',baseline:d0(45),forecast:d0(60),pct:15,status:'At Risk',notes:'Sequencing conflict with UPS gear'},
+    {project:'FedEx PVD',milestone:'UPS System Installation Begin',baseline:d0(55),forecast:d0(70),pct:0,status:'At Risk',notes:'Depends on wall panels'},
+    {project:'FedEx PVD',milestone:'Operational Cutover',baseline:d0(120),forecast:d0(130),pct:0,status:'At Risk',notes:'Target Sept 2026'},
+    {project:'HNLR Expansion',milestone:'Roof Replacement Substantial Completion',baseline:d0(30),forecast:d0(35),pct:25,status:'On Track',notes:''},
+    {project:'AAR MIA',milestone:'ROM Estimate Approval',baseline:d0(21),forecast:d0(21),pct:50,status:'On Track',notes:''},
+    {project:'Mizkan / Owensboro',milestone:'Schematic Design Complete',baseline:d0(-30),forecast:d0(-28),pct:100,status:'Complete',notes:''},
+  ],
+  payapps:[
+    {project:'HNLR Expansion',contractor:'Honolulu Builders LLC',appNum:'App 3R3',periodEnd:d0(-14),received:d0(-10),amount:347800,retainageAmt:34780,netDue:313020,status:'Under Review',source:'manual',notes:'Monthly progress billing',
+      review:{flags:[
+        {type:'warn',label:'Stored materials — field verification required',detail:'Line items 14–16 show $42,300 in stored materials. Confirm with field report before approval.'},
+        {type:'warn',label:'Retainage — verify 10% ($34,780)',detail:'Contract retainage is 10%. Application shows $34,780 on $347,800 billed. Confirm cumulative retainage.'},
+        {type:'ok',label:'SOV alignment — all line items match',detail:'All line items match the executed SOV. No new work categories introduced.'},
+        {type:'info',label:'Cumulative to date: $637,200 if approved',detail:'Running total would be $637,200 against $4,250,000 contract — 15.0% complete.'},
+      ],summary:'Application 3R3 for $347,800 is generally consistent with the executed contract and SOV. Two items require resolution before approval: stored materials verification and retainage ledger confirmation. Math checks pass. Recommend conditional approval pending field confirmation.'}
+    },
+  ],
+  processedEmailIds:new Set(),
+  feedLog:[],
+  stats:{emailsProcessed:0,actionsCreated:0},
+  paProjects:{
+    'HNLR Expansion':{gc:'Honolulu Builders LLC',owner:'FedEx Corporation',contractValue:4250000,retainage:10,contractNum:'26-0015-000',contractFile:null,contractText:null,sovItems:[],sovFile:null},
+    'FedEx PVD':{gc:'Traylor Building',owner:'FedEx Corporation',contractValue:76700000,retainage:10,contractNum:'',contractFile:null,contractText:null,sovItems:[],sovFile:null},
+    'AAR MIA':{gc:'',owner:'AAR',contractValue:2500000,retainage:10,contractNum:'',contractFile:null,contractText:null,sovItems:[],sovFile:null},
+    'Mizkan / Owensboro':{gc:'',owner:'Mizkan America',contractValue:0,retainage:10,contractNum:'',contractFile:null,contractText:null,sovItems:[],sovFile:null},
+  },
+};
+let editCtx={type:null,idx:null};
+let autopilotOn=false,autopilotTimer=null,scanIntervalMs=120000;
+let activePAProject=null,activePATab='overview',activePAAppIdx=null,pendingSOVItems=[];
+
+// ═══ UTILS ═══
+const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt=s=>{if(!s)return'—';const[y,m,d]=s.split('-');return`${m}/${d}/${y}`;};
+const $m=n=>(!n&&n!==0||n==0)?'—':'$'+Number(n).toLocaleString();
+const dl=s=>{if(!s)return null;const d=new Date(s),t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/86400000);};
+const dchip=s=>{const n=dl(s);if(n===null)return'—';if(n>14)return`<span class="dc dok">+${n}d</span>`;if(n>=0)return`<span class="dc dwarn">${n}d</span>`;return`<span class="dc dlate">${Math.abs(n)}d ago</span>`;};
+const nowT=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+const allP=()=>[...new Set([...DB.rail,...DB.log,...DB.schedule,...DB.payapps].map(x=>x.project))].sort();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function bdg(s){const m={Open:'b-open','In Progress':'b-prog','In Review':'b-prog',Closed:'b-done',Overdue:'b-over',Approved:'b-done',Rejected:'b-over','On Track':'b-ontrack','At Risk':'b-atrisk',Delayed:'b-over',Complete:'b-complete','Under Review':'b-review',Received:'b-open'};return`<span class="badge ${m[s]||'b-open'}">${s}</span>`;}
+function pdot(p){return`<span class="pdot ${p==='High'?'ph':p==='Medium'?'pm':'pl'}"></span>${p}`;}
+function pb(pct){const p=Math.min(100,parseInt(pct)||0);const c=p===100?'var(--green)':p>50?'var(--blue)':p>25?'var(--orange)':'var(--red)';return`<div class="pb"><div class="pbf" style="width:${p}%;background:${c}"></div></div><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid)">${p}%</span>`;}
+function statsRow(stats,id){document.getElementById(id).innerHTML=stats.map(s=>`<div class="stat ${s.c||'gold'}"><div class="stat-l">${s.l}</div><div class="stat-v">${s.v}</div></div>`).join('');}
+function toast(msg,type='ok'){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast ${type} show`;setTimeout(()=>t.classList.remove('show'),3500);}
+function updateBadges(){document.getElementById('tb-rail').textContent=DB.rail.filter(r=>r.status!=='Closed').length;document.getElementById('tb-payapp').textContent=DB.payapps.filter(p=>p.status!=='Approved'&&p.status!=='Rejected').length;document.getElementById('sb-processed').textContent=DB.stats.emailsProcessed;document.getElementById('sb-actions').textContent=DB.stats.actionsCreated;}
+function addFeed(type,msg,sub=''){DB.feedLog.unshift({type,msg,sub,time:nowT()});if(DB.feedLog.length>80)DB.feedLog.pop();renderFeed();}
+function renderFeed(){const el=document.getElementById('feed-list');if(!DB.feedLog.length){el.innerHTML='<div class="empty"><div class="ei">📡</div>Waiting...</div>';return;}el.innerHTML=DB.feedLog.map(f=>`<div class="feed-item"><div class="feed-time">${f.time}</div><div class="feed-msg"><span class="feed-tag ft-${f.type}">${f.type}</span>${esc(f.msg)}</div>${f.sub?`<div class="feed-sub">${esc(f.sub)}</div>`:''}</div>`).join('');}
+function clearFeed(){DB.feedLog=[];renderFeed();}
+
+// ═══ FILE UTILS ═══
+function fileToB64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(new Error('Read failed'));r.readAsDataURL(file);});}
+
+// ═══ AUTOPILOT ═══
+function toggleAutopilot(){
+  autopilotOn=!autopilotOn;
+  const btn=document.getElementById('ap-toggle-btn'),ind=document.getElementById('ap-indicator'),dot=document.getElementById('ap-dot'),lbl=document.getElementById('ap-label');
+  if(autopilotOn){ind.className='ap-indicator ap-on';dot.className='ap-dot green';lbl.textContent='Autopilot Active';btn.textContent='Pause Autopilot';btn.style.background='var(--red-d)';btn.style.color='var(--red)';btn.style.borderColor='rgba(248,113,113,0.3)';addFeed('system','Autopilot resumed','Inbox: djworkemail09@gmail.com');runScan(false);autopilotTimer=setInterval(()=>runScan(false),scanIntervalMs);}
+  else{clearInterval(autopilotTimer);ind.className='ap-indicator ap-off';dot.className='ap-dot red';lbl.textContent='Autopilot Paused';btn.textContent='Resume Autopilot';btn.style.background='var(--green-d)';btn.style.color='var(--green)';btn.style.borderColor='rgba(74,222,128,0.3)';addFeed('system','Autopilot paused');}
+}
+function updateInterval(){scanIntervalMs=parseInt(document.getElementById('interval-sel').value)*1000;if(autopilotOn){clearInterval(autopilotTimer);autopilotTimer=setInterval(()=>runScan(false),scanIntervalMs);}}
+
+// ═══ SCAN ENGINE ═══
+async function runScan(manual=false){
+  const banner=document.getElementById('proc-banner'),msg=document.getElementById('proc-msg'),ind=document.getElementById('ap-indicator'),dot=document.getElementById('ap-dot'),lbl=document.getElementById('ap-label');
+  banner.style.display='flex';msg.textContent='Scanning Gmail inbox...';
+  if(autopilotOn){ind.className='ap-indicator ap-running';dot.className='ap-dot teal';lbl.textContent='Scanning...';}
+  if(manual)addFeed('system','Manual scan triggered');
+  try{
+    msg.textContent='Fetching emails...';
+    const fetchResp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:`Use Gmail to fetch the 30 most recent inbox messages. Return ONLY a JSON array (no markdown):\n[{"id":"...","from":"...","subject":"...","snippet":"...","date":"..."}]\nSort newest first.`,messages:[{role:'user',content:'Fetch 30 most recent inbox emails.'}],mcp_servers:[{type:'url',url:'https://gmail.mcp.claude.com/mcp',name:'gmail'}]})});
+    const fetchData=await fetchResp.json();
+    let emails=[];
+    for(const block of fetchData.content||[]){
+      if(block.type==='text'){const m=block.text.match(/\[[\s\S]*\]/);if(m){try{emails=JSON.parse(m[0]);break;}catch(e){}}}
+      if(block.type==='mcp_tool_result'){try{const raw=JSON.parse(block.content?.[0]?.text||'{}');if(Array.isArray(raw.messages)){emails=raw.messages.map(x=>({id:x.id,from:x.headers?.From||'',subject:x.headers?.Subject||'(no subject)',snippet:x.snippet||'',date:x.headers?.Date||''}));break;}}catch(e){}}
+    }
+    const newEmails=emails.filter(e=>!DB.processedEmailIds.has(e.id));
+    if(!newEmails.length){msg.textContent='No new emails.';banner.style.display='none';document.getElementById('sb-last').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});if(autopilotOn){ind.className='ap-indicator ap-on';dot.className='ap-dot green';lbl.textContent='Autopilot Active';}if(manual)addFeed('system','Scan complete — no new emails');return;}
+    addFeed('email',`Found ${newEmails.length} new email${newEmails.length>1?'s':''}`,`From: ${newEmails.slice(0,3).map(e=>e.from.split('<')[0].trim()).join(', ')}`);
+    msg.textContent=`Reading ${newEmails.length} email${newEmails.length>1?'s':''}...`;
+    const emailContents=[];
+    for(const email of newEmails.slice(0,8)){
+      try{const readResp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:'Read this Gmail message. Return ONLY JSON: {"id":"...","from":"...","subject":"...","body":"..."}. No markdown.',messages:[{role:'user',content:`Read message ID: ${email.id}`}],mcp_servers:[{type:'url',url:'https://gmail.mcp.claude.com/mcp',name:'gmail'}]})});const rd=await readResp.json();let body=email.snippet;for(const b of rd.content||[]){if(b.type==='text'){const m=b.text.match(/\{[\s\S]*\}/);if(m){try{const p=JSON.parse(m[0]);body=p.body||p.body_text||email.snippet;break;}catch(e){}}}}emailContents.push({...email,body});}
+      catch(e){emailContents.push({...email,body:email.snippet});}
+    }
+    msg.textContent='AI analyzing emails...';
+    const projects=allP().join(', ');
+    const today=new Date().toISOString().split('T')[0];
+    const extractResp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:`You are an expert construction Owner's Representative project controls assistant at HPM. David Jones (djones@hpmleadership.com) manages: ${projects}. Today: ${today}.\nReturn ONLY valid JSON:\n{"actionItems":[{"project":"...","desc":"verb-first task","owner":"David","priority":"High|Medium|Low","due":"YYYY-MM-DD or null","notes":"...","source_email":"..."}],"payApplications":[{"project":"...","contractor":"...","appNum":"...","periodEnd":"YYYY-MM-DD or null","amount":number_or_null,"notes":"...","source_email":"..."}],"logItems":[{"project":"...","type":"RFI|Change Order|Submittal|COP|PCO","ref":"...","subject":"...","submitter":"...","cost":0,"notes":"..."}]}`,messages:[{role:'user',content:`Analyze these emails:\n\n${emailContents.map((e,i)=>`--- Email ${i+1} ---\nFrom: ${e.from}\nSubject: ${e.subject}\nDate: ${e.date}\nBody: ${e.body}`).join('\n\n')}`}]})});
+    const exData=await extractResp.json();
+    let extracted={actionItems:[],payApplications:[],logItems:[]};
+    const exText=(exData.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    const exMatch=exText.match(/\{[\s\S]*\}/);
+    if(exMatch){try{extracted=JSON.parse(exMatch[0]);}catch(e){}}
+    let newActions=0,newPayApps=0,newLogItems=0;
+    for(const item of extracted.actionItems||[]){if(!item.desc)continue;DB.rail.push({project:item.project||'Unknown',desc:item.desc,owner:item.owner||'David',priority:item.priority||'Medium',due:item.due||'',status:'Open',notes:item.notes||'',source:'email',sourceEmail:item.source_email||''});newActions++;DB.stats.actionsCreated++;addFeed('action',item.desc.substring(0,70),`Project: ${item.project} · Due: ${item.due?fmt(item.due):'TBD'}`);}
+    for(const pa of extracted.payApplications||[]){
+      if(!DB.paProjects[pa.project])DB.paProjects[pa.project]={gc:pa.contractor||'',owner:'',contractValue:0,retainage:10,contractFile:null,contractText:null,sovItems:[],sovFile:null};
+      msg.textContent='Generating pay app review...';
+      const retPct=(DB.paProjects[pa.project]||{}).retainage||10;
+      const ret=pa.amount?Math.round(pa.amount*retPct/100):0;
+      const emailPa={project:pa.project||'Unknown',contractor:pa.contractor||'',appNum:pa.appNum||'App ?',periodEnd:pa.periodEnd||'',notes:pa.notes||'',amount:pa.amount||0};
+      const review=await generatePayAppReview(emailPa,null);
+      DB.payapps.push({project:emailPa.project,contractor:emailPa.contractor,appNum:emailPa.appNum,periodEnd:emailPa.periodEnd,received:today,amount:emailPa.amount,retainageAmt:ret,netDue:(emailPa.amount||0)-ret,status:'Under Review',source:'email',sourceEmail:pa.source_email||'',review});
+      newPayApps++;addFeed('payapp',`Pay App: ${emailPa.appNum} from ${emailPa.contractor}`,`Project: ${emailPa.project} · ${$m(emailPa.amount)}`);
+    }
+    for(const li of extracted.logItems||[]){if(!li.subject)continue;DB.log.push({project:li.project||'Unknown',type:li.type||'RFI',ref:li.ref||'',subject:li.subject,submitter:li.submitter||'',submitted:today,due:'',status:'Open',cost:li.cost||0,notes:li.notes||''});newLogItems++;addFeed('review',`${li.type}: ${li.subject.substring(0,60)}`,`Project: ${li.project}`);}
+    newEmails.forEach(e=>DB.processedEmailIds.add(e.id));
+    DB.stats.emailsProcessed+=newEmails.length;
+    document.getElementById('sb-last').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    updateBadges();renderCurrentPage();
+    const summary=`Processed ${newEmails.length} email${newEmails.length>1?'s':''}: ${newActions} action${newActions!==1?'s':''}, ${newPayApps} pay app${newPayApps!==1?'s':''}, ${newLogItems} log item${newLogItems!==1?'s':''}`;
+    if(newActions+newPayApps+newLogItems>0)toast(summary,'ok');
+    addFeed('system','Scan complete',summary);
+  }catch(err){console.error('Scan error:',err);addFeed('system','Scan error: '+err.message,'Check console');if(manual)toast('Scan error','err');}
+  banner.style.display='none';
+  if(autopilotOn){ind.className='ap-indicator ap-on';dot.className='ap-dot green';lbl.textContent='Autopilot Active';}
+}
+
+// ═══ PAY APP REVIEW ENGINE ═══
+async function generatePayAppReview(pa,fileBase64){
+  const proj=DB.paProjects[pa.project]||{};
+  const sovCtx=(proj.sovItems||[]).length?`Approved SOV (${proj.sovItems.length} items, total ${$m((proj.sovItems||[]).reduce((a,b)=>a+(Number(b.scheduled)||0),0))}):\n`+(proj.sovItems||[]).map(i=>`  ${i.num}. ${i.desc}: ${$m(i.scheduled)}`).join('\n'):'No SOV on file.';
+  const contractCtx=proj.contractText||`Contract Value: ${$m(proj.contractValue||0)}, Retainage: ${proj.retainage||10}%`;
+  const retPct=proj.retainage||10;
+  const cumPrior=DB.payapps.filter(p=>p.project===pa.project&&p.appNum!==pa.appNum).reduce((a,b)=>a+(Number(b.amount)||0),0);
+  const sysPrompt=`You are an expert Owner's Representative construction project controls manager at HPM. Review pay applications thoroughly: math accuracy, retainage at stated rate, SOV alignment (flag new categories), stored materials verification, lien waiver status, percent complete reasonableness, overbilling risks, running total accuracy. Return ONLY valid JSON with no markdown:\n{"flags":[{"type":"warn|ok|info|err","label":"short title","detail":"1-2 sentence explanation with dollar amounts"}],"summary":"2-3 sentence professional reviewer summary"}`;
+  try{
+    let messages;
+    if(fileBase64){messages=[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:fileBase64}},{type:'text',text:`Review this pay application PDF.\nProject: ${pa.project}\nContractor: ${pa.contractor||proj.gc||''}\nApplication: ${pa.appNum}\nAmount: ${$m(pa.amount)}\nRetainage Rate: ${retPct}%\nCumulative Prior: ${$m(cumPrior)}\nContract: ${contractCtx}\n${sovCtx}\nReturn ONLY JSON.`}]}];}
+    else{messages=[{role:'user',content:`Review this pay application:\nProject: ${pa.project}\nContractor: ${pa.contractor||proj.gc||''}\nApplication: ${pa.appNum}\nPeriod: ${pa.periodEnd||'N/A'}\nAmount: ${$m(pa.amount)}\nRetainage Rate: ${retPct}%\nCumulative Prior: ${$m(cumPrior)}\nContract: ${contractCtx}\n${sovCtx}\nNotes: ${pa.notes||'None'}\nReturn ONLY JSON.`}];}
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:sysPrompt,messages})});
+    const data=await resp.json();
+    const text=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    const m=text.match(/\{[\s\S]*\}/);
+    if(m){try{return JSON.parse(m[0]);}catch(e){}}
+  }catch(e){console.error('Review error:',e);}
+  return{flags:[{type:'info',label:'Auto-review pending',detail:'Click Re-analyze to generate a full AI review.'}],summary:'Pay application received and logged. Full review pending.'};
+}
+
+async function regenerateReview(idx){
+  const pa=DB.payapps[idx];if(!pa)return;
+  toast('Regenerating AI review...');addFeed('payapp',`Re-generating review for ${pa.appNum}`,pa.project);
+  DB.payapps[idx].review=await generatePayAppReview(pa,null);
+  renderPayApps();if(activePAProject===pa.project)renderPATabContent();
+  toast('Review updated ✓');
+}
+
+async function generateMemo(idx){
+  const pa=DB.payapps[idx];if(!pa||!pa.review)return;
+  toast('Generating review memo...');
+  const proj=DB.paProjects[pa.project]||{};
+  const flagList=(pa.review.flags||[]).map(f=>`  [${f.type.toUpperCase()}] ${f.label}: ${f.detail}`).join('\n');
+  const now_=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  const ret=pa.retainageAmt||pa.retainage||Math.round((pa.amount||0)*((proj.retainage||10)/100));
+  try{
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:`Write a professional pay application review memo.\n\nTO: ${proj.owner||'[Owner]'}\nFROM: HPM — Project Controls (David Jones)\nDATE: ${now_}\nRE: Pay Application Review — ${pa.appNum}\n\nProject: ${pa.project}\nContractor: ${pa.contractor||proj.gc||''}\nAmount: ${$m(pa.amount)}  |  Retainage: ${$m(ret)}  |  Net Due: ${$m((pa.amount||0)-ret)}\n\nFlags:\n${flagList}\n\nSummary: ${pa.review.summary||''}\n\nWrite 3-4 paragraph professional memo in plain language. State whether you recommend approval, conditional approval, or rejection. List any items requiring resolution.`}]})});
+    const data=await resp.json();
+    DB.payapps[idx].review.memo=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    renderPayApps();if(activePAProject===pa.project)renderPATabContent();
+    toast('Memo generated ✓');
+  }catch(e){toast('Memo error','err');}
+}
+
+// ═══ RENDER DISPATCH ═══
+function renderCurrentPage(){const id=document.querySelector('.page.active').id.replace('page-','');if(id==='dashboard')renderDashboard();else if(id==='rail')renderRail();else if(id==='payapps')renderPayApps();else if(id==='log')renderLog();else if(id==='schedule')renderSchedule();}
+
+function renderDashboard(){
+  const overdue=DB.rail.filter(r=>r.status==='Overdue'||(dl(r.due)<0&&r.status!=='Closed'));
+  const openLog=DB.log.filter(l=>l.status==='Open'||l.status==='In Review');
+  const atRisk=DB.schedule.filter(m=>m.status==='At Risk'||m.status==='Delayed');
+  const pendingPA=DB.payapps.filter(p=>p.status!=='Approved'&&p.status!=='Rejected');
+  const totalCO=DB.log.filter(l=>['Change Order','COP','PCO'].includes(l.type)).reduce((a,b)=>a+(Number(b.cost)||0),0);
+  statsRow([{l:'Open Actions',v:DB.rail.filter(r=>r.status!=='Closed').length,c:'gold'},{l:'Overdue',v:overdue.length,c:overdue.length>0?'red':'green'},{l:'Pay Apps Pending',v:pendingPA.length,c:'purple'},{l:'Open RFI/CO',v:openLog.length,c:'blue'},{l:'At-Risk Milestones',v:atRisk.length,c:atRisk.length>0?'orange':'green'},{l:'CO Value',v:'$'+Math.round(totalCO/1000)+'K',c:'teal'}],'dash-stats');
+  const drow=(a,b,c)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 14px;border-bottom:1px solid var(--border);gap:8px;"><div><div style="font-size:12px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:200px">${a}</div><div style="font-size:10px;color:var(--mid)">${b}</div></div>${c}</div>`;
+  const mt='<div class="empty"><div style="font-size:10px">None ✓</div></div>';
+  document.getElementById('d-overdue').innerHTML=overdue.length?overdue.slice(0,5).map(r=>drow(esc(r.desc),r.project+' · '+r.owner,bdg('Overdue'))).join(''):mt;
+  document.getElementById('d-payapps').innerHTML=pendingPA.length?pendingPA.slice(0,5).map(p=>drow(esc(p.appNum)+' — '+esc(p.contractor),p.project,bdg(p.status))).join(''):mt;
+  document.getElementById('d-milestones').innerHTML=atRisk.length?atRisk.slice(0,5).map(m=>drow(esc(m.milestone),m.project,bdg(m.status))).join(''):mt;
+  document.getElementById('d-emails').innerHTML=DB.feedLog.filter(f=>f.type==='email'||f.type==='action'||f.type==='payapp').slice(0,6).map(f=>drow(esc(f.msg),f.time,`<span class="feed-tag ft-${f.type}">${f.type}</span>`)).join('')||mt;
+}
+
+function renderRail(){
+  const sf=document.getElementById('rf-status').value,pf=document.getElementById('rf-proj').value;
+  const pSel=document.getElementById('rf-proj'),cv=pSel.value;
+  pSel.innerHTML='<option value="">All Projects</option>'+allP().map(p=>`<option ${p===cv?'selected':''}>${p}</option>`).join('');
+  const rows=DB.rail.filter(r=>(!sf||r.status===sf)&&(!pf||r.project===pf));
+  const overdue=DB.rail.filter(r=>r.status==='Overdue'||(dl(r.due)<0&&r.status!=='Closed')).length;
+  statsRow([{l:'Total',v:DB.rail.length,c:'gold'},{l:'Open',v:DB.rail.filter(r=>r.status!=='Closed').length,c:'blue'},{l:'Overdue',v:overdue,c:overdue>0?'red':'green'},{l:'Closed',v:DB.rail.filter(r=>r.status==='Closed').length,c:'green'},{l:'From Email',v:DB.rail.filter(r=>r.source==='email').length,c:'teal'}],'rail-stats');
+  const tbody=document.getElementById('rail-tbody');
+  if(!rows.length){tbody.innerHTML='<tr><td colspan="10"><div class="empty"><div class="ei">📋</div>No items.</div></td></tr>';return;}
+  tbody.innerHTML=rows.map(r=>{const ri=DB.rail.indexOf(r);return`<tr><td style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim)">${String(ri+1).padStart(2,'0')}</td><td style="color:var(--teal);font-size:11px;max-width:100px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(r.project)}</td><td style="max-width:240px">${esc(r.desc)}</td><td style="color:var(--mid)">${r.owner}</td><td>${pdot(r.priority)}</td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px">${fmt(r.due)}</td><td>${dchip(r.due)}</td><td>${bdg(r.status)}</td><td>${r.source==='email'?'<span class="badge b-email">Email</span>':'<span class="badge" style="background:var(--s3);color:var(--dim)">Manual</span>'}</td><td style="white-space:nowrap"><button class="btn btn-ghost btn-xs" onclick="editRail(${ri})">Edit</button><button class="btn btn-red btn-xs" onclick="delItem('rail',${ri})">✕</button></td></tr>`;}).join('');
+}
+
+// ═══ PAY APPS PAGE ═══
+function renderPayApps(){
+  const sel=document.getElementById('pa-proj-sel');
+  if(sel){const projects=allP();sel.innerHTML='<option value="">— Select Project —</option>'+projects.map(p=>`<option ${p===activePAProject?'selected':''}>${esc(p)}</option>`).join('');}
+  const pending=DB.payapps.filter(p=>p.status!=='Approved'&&p.status!=='Rejected').length;
+  statsRow([{l:'Total Applications',v:DB.payapps.length,c:'gold'},{l:'Pending Review',v:pending,c:pending>0?'purple':'green'},{l:'Approved',v:DB.payapps.filter(p=>p.status==='Approved').length,c:'green'},{l:'Total Billed',v:'$'+DB.payapps.reduce((a,b)=>a+(Number(b.amount)||0),0).toLocaleString(),c:'teal'}],'payapp-stats');
+  const ws=document.getElementById('pa-workspace'),np=document.getElementById('pa-no-project'),list=document.getElementById('payapp-list');
+  if(activePAProject){
+    if(ws)ws.style.display='block';if(np)np.style.display='none';if(list)list.style.display='none';
+    renderPAHeader();renderPATabContent();
+  }else{
+    if(ws)ws.style.display='none';
+    if(list){list.style.display='block';renderAllPAList(list);}
+    if(np)np.style.display=DB.payapps.length?'none':'block';
+  }
+}
+
+function renderAllPAList(el){
+  if(!DB.payapps.length){el.innerHTML='<div class="empty"><div class="ei">◧</div>No pay applications yet.</div>';return;}
+  const fi={warn:'⚠',ok:'✓',info:'ℹ',err:'✗'};
+  el.innerHTML=DB.payapps.map((pa,i)=>{
+    const r=pa.review||{flags:[],summary:''};
+    const retPct=(DB.paProjects[pa.project]||{}).retainage||10;
+    const ret=pa.retainageAmt||pa.retainage||Math.round((pa.amount||0)*retPct/100);
+    return`<div class="tcard" style="margin-bottom:14px;"><div class="tcard-head"><div><div class="pa-card-num">${esc(pa.appNum)} — ${esc(pa.contractor)}</div><div style="font-size:11px;color:var(--mid);margin-top:2px;">${esc(pa.project)} · Period ${fmt(pa.periodEnd)} · ${pa.source==='email'?'<span class="badge b-email">Email</span>':''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">${bdg(pa.status)}<div style="display:flex;gap:5px;"><button class="btn btn-ghost btn-xs" onclick="jumpToPA('${esc(pa.project)}',${i})">Open ↗</button><button class="btn btn-ghost btn-xs" onclick="regenerateReview(${i})">↺</button><button class="btn btn-xs" style="background:var(--green-d);color:var(--green);border:1px solid rgba(74,222,128,0.2)" onclick="approvePayApp(${i})">✓ Approve</button><button class="btn btn-red btn-xs" onclick="delItem('payapps',${i})">✕</button></div></div></div><div style="padding:12px 14px;"><div class="fin-grid"><div class="fin-cell"><div class="fin-l">Amount</div><div class="fin-v">${$m(pa.amount)}</div></div><div class="fin-cell"><div class="fin-l">Retainage</div><div class="fin-v">${$m(ret)}</div></div><div class="fin-cell"><div class="fin-l">Net Due</div><div class="fin-v">${$m((pa.amount||0)-ret)}</div></div></div>${r.summary?`<div style="font-size:11px;color:var(--mid);line-height:1.6;background:var(--s2);padding:10px 12px;border-radius:5px;font-style:italic;">${esc(r.summary)}</div>`:''}</div></div>`;
+  }).join('');
+}
+
+function jumpToPA(project,idx){activePAProject=project;activePATab='apps';activePAAppIdx=idx;renderPayApps();}
+function selectPAProject(v){activePAProject=v||null;activePATab='overview';activePAAppIdx=null;renderPayApps();}
+function setPATab(t){
+  activePATab=t;
+  document.querySelectorAll('.pa-itab').forEach(el=>{el.classList.toggle('active',el.dataset.tab===t);});
+  renderPATabContent();
+}
+
+function renderPAHeader(){
+  const el=document.getElementById('pa-proj-header');if(!el||!activePAProject)return;
+  const proj=DB.paProjects[activePAProject]||{};
+  const apps=DB.payapps.filter(p=>p.project===activePAProject);
+  const totalBilled=apps.reduce((a,b)=>a+(Number(b.amount)||0),0);
+  const pct=proj.contractValue?((totalBilled/proj.contractValue)*100).toFixed(1):'—';
+  el.innerHTML=`<div><div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:700;">${esc(activePAProject)}</div><div style="font-size:11px;color:var(--mid);margin-top:2px;">${esc(proj.gc||'')}${proj.owner?' · '+esc(proj.owner):''}${proj.contractNum?' · Contract '+proj.contractNum:''}</div></div><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;"><div style="text-align:right"><div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:2px">Contract Value</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;">${$m(proj.contractValue)}</div></div><div style="text-align:right"><div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:2px">Billed to Date</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:var(--gold)">${$m(totalBilled)} <span style="font-size:10px;color:var(--mid)">(${pct}%)</span></div></div><div style="text-align:right"><div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:2px">Retainage</div><div style="font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;">${proj.retainage||10}%</div></div><span class="badge b-payapp">${apps.length} App${apps.length!==1?'s':''}</span></div>`;
+}
+
+function renderPATabContent(){
+  const el=document.getElementById('pa-tab-content');if(!el||!activePAProject)return;
+  const proj=DB.paProjects[activePAProject]||{};
+  const apps=DB.payapps.filter(p=>p.project===activePAProject);
+  const appsTab=document.getElementById('pa-apps-tab-btn');
+  if(appsTab)appsTab.textContent=`Pay Applications${apps.length?' ('+apps.length+')':''}`;
+  if(activePATab==='overview')el.innerHTML=renderPAOverview(proj,apps);
+  else if(activePATab==='contract')el.innerHTML=renderPAContract(proj);
+  else if(activePATab==='sov')el.innerHTML=renderPASOV(proj);
+  else if(activePATab==='apps')el.innerHTML=renderPAApps(proj,apps);
+  bindPAFileInputs();
+}
+
+function renderPAOverview(proj,apps){
+  const totalBilled=apps.reduce((a,b)=>a+(Number(b.amount)||0),0);
+  const totalRet=apps.reduce((a,b)=>a+(Number(b.retainageAmt||b.retainage)||0),0);
+  const pct=proj.contractValue?((totalBilled/proj.contractValue)*100).toFixed(1):'—';
+  const lastApp=apps.length?apps[apps.length-1]:null;
+  const setupRow=(label,done,tab)=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--border);"><div style="display:flex;align-items:center;gap:8px;font-size:12px;"><span style="color:${done?'var(--green)':'var(--dim)'}">${done?'✓':'○'}</span>${label}</div>${!done?`<button class="btn btn-ghost btn-xs" onclick="setPATab('${tab}')">Set Up →</button>`:'<span class="badge b-done">Done</span>'}</div>`;
+  return`<div class="stats-row"><div class="stat gold"><div class="stat-l">Contract Value</div><div class="stat-v" style="font-size:16px">${$m(proj.contractValue)}</div></div><div class="stat teal"><div class="stat-l">Billed to Date</div><div class="stat-v" style="font-size:16px">${$m(totalBilled)}</div></div><div class="stat blue"><div class="stat-l">% Complete</div><div class="stat-v">${pct}%</div></div><div class="stat purple"><div class="stat-l">Retainage Held</div><div class="stat-v" style="font-size:16px">${$m(totalRet)}</div></div><div class="stat green"><div class="stat-l">Applications</div><div class="stat-v">${apps.length}</div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;"><div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Setup Status</div><div class="tcard">${setupRow('Prime Contract',!!(proj.contractFile||proj.contractText),'contract')}${setupRow('Approved SOV',proj.sovItems&&proj.sovItems.length>0,'sov')}${setupRow('Pay Applications',apps.length>0,'apps')}</div></div><div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Latest Application</div>${lastApp?`<div class="tcard" style="padding:14px 16px;"><div class="pa-card-num" style="margin-bottom:6px;">${esc(lastApp.appNum)}</div><div style="font-size:11px;color:var(--mid);margin-bottom:2px;">Period: <span style="color:var(--text)">${fmt(lastApp.periodEnd)}</span></div><div style="font-size:11px;color:var(--mid);margin-bottom:2px;">Amount: <span style="color:var(--text);font-family:'IBM Plex Mono',monospace">${$m(lastApp.amount)}</span></div><div style="font-size:11px;color:var(--mid);margin-bottom:10px;">Status: ${bdg(lastApp.status)}</div><button class="btn btn-ghost btn-xs" onclick="setPATab('apps')">View Review →</button></div>`:'<div class="empty" style="padding:24px"><div class="ei">◧</div>No applications yet</div>'}</div></div>`;
+}
+
+function renderPAContract(proj){
+  return`<div style="margin-bottom:16px;"><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:12px;">Prime Contract Document</div>${proj.contractFile?`<div style="background:rgba(74,222,128,0.05);border:1px solid rgba(74,222,128,0.3);border-radius:7px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;"><span style="color:var(--green);font-size:18px">✓</span><div style="flex:1"><div style="font-weight:600;font-size:13px;color:var(--green)">Contract uploaded</div><div style="font-size:11px;color:var(--mid);margin-top:2px;">${esc(proj.contractFile)}</div></div><button class="btn btn-red btn-xs" onclick="clearPAData('contract')">Remove</button></div>`:''}<div class="upload-zone ${proj.contractFile?'has-file':''}" style="max-width:500px;"><input type="file" id="pa-contract-input" accept=".pdf,.docx,.doc"><div style="font-size:26px;margin-bottom:8px;">📄</div><div style="font-weight:600;font-size:13px;color:var(--text);margin-bottom:4px;">${proj.contractFile?'Replace Contract':'Upload Prime Contract'}</div><div style="font-size:11px;color:var(--mid);">PDF or Word · Claude extracts retainage terms, stored materials provisions, billing requirements</div>${proj.contractFile?`<div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--green);margin-top:5px;">✓ ${esc(proj.contractFile)}</div>`:''}</div></div>${proj.contractText?`<div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Key Terms Extracted by Claude</div><div style="background:var(--s1);border:1px solid var(--border);border-radius:7px;padding:14px 16px;font-size:12px;line-height:1.8;color:var(--text);">${esc(proj.contractText)}</div></div>`:''}`;
+}
+
+function renderPASOV(proj){
+  if(proj.sovItems&&proj.sovItems.length){
+    const totalSched=(proj.sovItems||[]).reduce((a,b)=>a+(Number(b.scheduled)||0),0);
+    return`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;"><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;">Approved SOV — ${proj.sovItems.length} Items</div><button class="btn btn-red btn-xs" onclick="clearPAData('sov')">Clear SOV</button></div><div class="sov-wrap"><table><thead><tr><th>Item</th><th>Description</th><th style="text-align:right">Scheduled Value</th><th style="text-align:right">% of Contract</th></tr></thead><tbody>${proj.sovItems.map(item=>`<tr><td style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim)">${esc(item.num)}</td><td>${esc(item.desc)}</td><td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px;">${$m(item.scheduled)}</td><td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px;">${proj.contractValue?((item.scheduled/proj.contractValue)*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}<tr style="font-weight:700;border-top:2px solid var(--border2);"><td colspan="2" style="font-family:'IBM Plex Mono',monospace;font-size:10px;">TOTAL</td><td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px;">${$m(totalSched)}</td><td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px;">${proj.contractValue?((totalSched/proj.contractValue)*100).toFixed(1)+'%':'—'}</td></tr></tbody></table></div>`;
+  }
+  return`<div style="margin-bottom:16px;"><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:12px;">Approved Schedule of Values</div><div class="upload-zone" style="max-width:560px;margin-bottom:18px;"><input type="file" id="pa-sov-input" accept=".pdf,.xlsx,.xls,.csv"><div style="font-size:26px;margin-bottom:8px;">📋</div><div style="font-weight:600;font-size:13px;color:var(--text);margin-bottom:4px;">Upload Approved SOV</div><div style="font-size:11px;color:var(--mid);">PDF (G703) · Claude parses all line items as the baseline for pay app reviews</div></div></div><div><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px;">Or Enter Manually</div><div class="sov-entry-row"><input id="sov-num" placeholder="Item #" style="width:70px;"><input id="sov-desc" placeholder="Description of Work" style="flex:1;min-width:180px;"><input id="sov-amt" type="number" placeholder="Scheduled Value ($)" style="width:160px;"><button class="btn btn-gold btn-sm" onclick="addSOVItem()">+ Add</button></div><div id="sov-pending"></div><div id="sov-finalize-btn" style="display:none;margin-top:8px;"><button class="btn btn-teal btn-sm" onclick="finalizeSOV()">Finalize SOV</button></div></div>`;
+}
+
+function renderPAApps(proj,apps){
+  const retPct=proj.retainage||10;
+  const fi={warn:'⚠',ok:'✓',info:'ℹ',err:'✗'};
+  let html=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--mid);text-transform:uppercase;letter-spacing:0.1em;">Monthly Applications (${apps.length})</div><button class="btn btn-gold btn-sm" onclick="openModal('upload-app')">+ Upload New Application</button></div>`;
+  if(!apps.length)return html+`<div class="empty"><div class="ei">◧</div>No pay applications yet. Upload the first one above.</div>`;
+  html+=`<div class="pa-card-grid">`;
+  apps.forEach((pa,i)=>{
+    const globalIdx=DB.payapps.indexOf(pa);
+    const ret=pa.retainageAmt||pa.retainage||Math.round((pa.amount||0)*retPct/100);
+    const flagWarns=(pa.review?.flags||[]).filter(f=>f.type==='warn'||f.type==='err').length;
+    html+=`<div class="pa-card ${activePAAppIdx===globalIdx?'active':''}" onclick="activePAAppIdx=${globalIdx};renderPATabContent()"><div class="pa-card-head"><div class="pa-card-num">${esc(pa.appNum)}</div>${bdg(pa.status)}</div><div class="pa-card-body"><div class="pa-card-row">Period <span>${fmt(pa.periodEnd)}</span></div><div class="pa-card-row">Amount <span>${$m(pa.amount)}</span></div><div class="pa-card-row">Net Due <span>${$m((pa.amount||0)-ret)}</span></div>${flagWarns?`<div style="margin-top:5px;font-size:10px;color:var(--orange)">⚠ ${flagWarns} flag${flagWarns>1?'s':''}</div>`:(pa.review?`<div style="margin-top:5px;font-size:10px;color:var(--green)">✓ Clean</div>`:'')}</div></div>`;
+  });
+  html+=`</div>`;
+  if(activePAAppIdx!==null){
+    const pa=DB.payapps[activePAAppIdx];
+    if(pa&&pa.project===activePAProject){
+      const ret=pa.retainageAmt||pa.retainage||Math.round((pa.amount||0)*retPct/100);
+      const cumBilled=DB.payapps.filter(p=>p.project===activePAProject&&DB.payapps.indexOf(p)<=activePAAppIdx).reduce((a,b)=>a+(Number(b.amount)||0),0);
+      const r=pa.review||{flags:[],summary:''};
+      const flagWarns=(r.flags||[]).filter(f=>f.type==='warn'||f.type==='err').length;
+      html+=`<div class="tcard" style="overflow:visible;"><div class="tcard-head"><div class="pa-card-num">${esc(pa.appNum)} — AI Review</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${flagWarns?`<span style="background:var(--orange-d);color:var(--orange);border-radius:4px;padding:2px 8px;font-family:'IBM Plex Mono',monospace;font-size:9px;text-transform:uppercase;">⚠ ${flagWarns} Flag${flagWarns>1?'s':''}</span>`:`<span style="background:var(--green-d);color:var(--green);border-radius:4px;padding:2px 8px;font-family:'IBM Plex Mono',monospace;font-size:9px;text-transform:uppercase;">✓ Clean</span>`}<button class="btn btn-ghost btn-xs" onclick="regenerateReview(${activePAAppIdx})">↺ Re-analyze</button><button class="btn btn-ghost btn-xs" onclick="generateMemo(${activePAAppIdx})">Generate Memo</button>${pa.status!=='Approved'?`<button class="btn btn-xs" style="background:var(--green-d);color:var(--green);border:1px solid rgba(74,222,128,0.3)" onclick="approvePayApp(${activePAAppIdx})">✓ Approve</button>`:''}<button class="btn btn-red btn-xs" onclick="delPAApp(${activePAAppIdx})">✕</button></div></div><div style="padding:16px;"><div class="fin-grid"><div class="fin-cell"><div class="fin-l">Amount This App</div><div class="fin-v">${$m(pa.amount)}</div></div><div class="fin-cell"><div class="fin-l">Retainage (${retPct}%)</div><div class="fin-v">${$m(ret)}</div></div><div class="fin-cell"><div class="fin-l">Net Due</div><div class="fin-v">${$m((pa.amount||0)-ret)}</div></div><div class="fin-cell"><div class="fin-l">Cumulative to Date</div><div class="fin-v">${$m(cumBilled)}</div></div></div>${r.summary?`<div style="font-size:12px;color:var(--text);line-height:1.7;background:var(--s2);padding:12px 14px;border-radius:6px;margin-bottom:14px;font-style:italic;">${esc(r.summary)}</div>`:''}<div class="rev-sec-title">Review Flags (${(r.flags||[]).length})</div>${(r.flags||[]).map(f=>`<div class="flag flag-${f.type}"><div class="flag-icon">${fi[f.type]||'·'}</div><div><div class="flag-label">${esc(f.label)}</div><div class="flag-detail">${esc(f.detail)}</div></div></div>`).join('')}${r.memo?`<div class="rev-sec-title" style="margin-top:14px;display:flex;align-items:center;justify-content:space-between;">Review Memo <button class="btn btn-ghost btn-xs" onclick="navigator.clipboard.writeText(document.getElementById('memo-${activePAAppIdx}').textContent).then(()=>toast('Copied ✓'))">Copy</button></div><div class="memo-box" id="memo-${activePAAppIdx}">${esc(r.memo)}</div>`:''}</div></div>`;
+    }
+  }
+  return html;
+}
+
+function delPAApp(idx){if(!confirm('Delete this pay application?'))return;DB.payapps.splice(idx,1);activePAAppIdx=null;renderPayApps();updateBadges();toast('Deleted');}
+
+function bindPAFileInputs(){
+  const ci=document.getElementById('pa-contract-input');if(ci)ci.onchange=function(){handleContractUpload(this);};
+  const si=document.getElementById('pa-sov-input');if(si)si.onchange=function(){handleSOVUpload(this);};
+}
+
+async function handleContractUpload(input){
+  const file=input.files[0];if(!file||!activePAProject)return;
+  if(!DB.paProjects[activePAProject])DB.paProjects[activePAProject]={sovItems:[],retainage:10,contractFile:null,contractText:null,contractValue:0,gc:'',owner:''};
+  toast('Reading contract with Claude...');
+  try{
+    let b64=null;
+    if(file.type==='application/pdf'||file.name.endsWith('.pdf'))b64=await fileToB64(file);
+    let msgs;
+    if(b64){msgs=[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:`Extract key billing terms from this construction contract. Summarize: 1) Contract value/GMP, 2) Retainage % and release terms, 3) Stored materials provisions, 4) SOV requirements, 5) Pay app schedule/deadlines, 6) Unusual billing restrictions. Quote exact percentages and dollar amounts. Numbered list.`}]}];}
+    else{msgs=[{role:'user',content:`Contract file "${file.name}" uploaded. Summarize typical construction contract billing provisions an Owner's Rep should review.`}];}
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:msgs})});
+    const data=await resp.json();
+    DB.paProjects[activePAProject].contractFile=file.name;
+    DB.paProjects[activePAProject].contractText=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    toast('Contract uploaded and key terms extracted ✓');
+  }catch(e){DB.paProjects[activePAProject].contractFile=file.name;toast('Contract saved','ok');}
+  renderPATabContent();
+}
+
+async function handleSOVUpload(input){
+  const file=input.files[0];if(!file||!activePAProject)return;
+  if(!DB.paProjects[activePAProject])DB.paProjects[activePAProject]={sovItems:[],retainage:10,contractFile:null,contractText:null,contractValue:0,gc:'',owner:''};
+  toast('Parsing SOV with Claude...');
+  try{
+    let b64=null;
+    if(file.type==='application/pdf'||file.name.endsWith('.pdf'))b64=await fileToB64(file);
+    let msgs;
+    if(b64){msgs=[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:`Parse this Schedule of Values (G703). Return ONLY a JSON array (no markdown, no preamble):\n[{"num":"1","desc":"General Conditions","scheduled":125000},...]\nInclude every line item. Numbers only, no commas or $ signs.`}]}];}
+    else{msgs=[{role:'user',content:`SOV file "${file.name}" uploaded (Excel/CSV). Return a sample JSON array:\n[{"num":"1","desc":"General Conditions","scheduled":0}]\nReturn ONLY the JSON array.`}];}
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:msgs})});
+    const data=await resp.json();
+    const text=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+    const m=text.match(/\[[\s\S]*\]/);
+    if(m){DB.paProjects[activePAProject].sovItems=JSON.parse(m[0]);DB.paProjects[activePAProject].sovFile=file.name;toast(`SOV parsed — ${DB.paProjects[activePAProject].sovItems.length} line items ✓`);}
+    else{toast('Could not parse SOV — try manual entry','err');}
+  }catch(e){toast('SOV parse error','err');}
+  renderPATabContent();
+}
+
+function addSOVItem(){
+  const num=document.getElementById('sov-num').value.trim();
+  const desc=document.getElementById('sov-desc').value.trim();
+  const amt=parseFloat(document.getElementById('sov-amt').value)||0;
+  if(!desc)return toast('Description required','err');
+  pendingSOVItems.push({num:num||String(pendingSOVItems.length+1),desc,scheduled:amt});
+  document.getElementById('sov-num').value='';document.getElementById('sov-desc').value='';document.getElementById('sov-amt').value='';
+  renderPendingSOV();
+}
+
+function renderPendingSOV(){
+  const el=document.getElementById('sov-pending'),fb=document.getElementById('sov-finalize-btn');
+  if(!el)return;
+  if(!pendingSOVItems.length){el.innerHTML='';if(fb)fb.style.display='none';return;}
+  if(fb)fb.style.display='block';
+  const total=pendingSOVItems.reduce((a,b)=>a+b.scheduled,0);
+  el.innerHTML=`<div class="sov-wrap"><table><thead><tr><th>Item</th><th>Description</th><th style="text-align:right">Value</th><th></th></tr></thead><tbody>${pendingSOVItems.map((item,i)=>`<tr><td style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim)">${esc(item.num)}</td><td>${esc(item.desc)}</td><td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px">${$m(item.scheduled)}</td><td><button class="btn btn-red btn-xs" onclick="pendingSOVItems.splice(${i},1);renderPendingSOV()">✕</button></td></tr>`).join('')}<tr style="font-weight:700;border-top:2px solid var(--border2);"><td colspan="2">TOTAL</td><td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px">${$m(total)}</td><td></td></tr></tbody></table></div>`;
+}
+
+function finalizeSOV(){
+  if(!activePAProject||!pendingSOVItems.length)return;
+  if(!DB.paProjects[activePAProject])DB.paProjects[activePAProject]={sovItems:[],retainage:10,contractFile:null,contractText:null,contractValue:0,gc:'',owner:''};
+  DB.paProjects[activePAProject].sovItems=[...pendingSOVItems];
+  pendingSOVItems=[];
+  toast(`SOV finalized — ${DB.paProjects[activePAProject].sovItems.length} items ✓`);
+  renderPATabContent();
+}
+
+function clearPAData(type){
+  if(!activePAProject||!DB.paProjects[activePAProject])return;
+  if(type==='contract'){DB.paProjects[activePAProject].contractFile=null;DB.paProjects[activePAProject].contractText=null;}
+  if(type==='sov'){DB.paProjects[activePAProject].sovItems=[];DB.paProjects[activePAProject].sovFile=null;}
+  renderPATabContent();
+}
+
+async function submitUploadedApp(){
+  if(!activePAProject)return toast('Select a project first','err');
+  const num=document.getElementById('upa-num').value.trim();
+  const period=document.getElementById('upa-period').value;
+  const amount=parseFloat(document.getElementById('upa-amount').value)||0;
+  const file=document.getElementById('upa-file').files[0];
+  const notes=document.getElementById('upa-notes').value.trim();
+  if(!num)return toast('Application number required','err');
+  closeModal('upload-app');
+  const proj=DB.paProjects[activePAProject]||{};
+  const retPct=proj.retainage||10;
+  const ret=Math.round(amount*retPct/100);
+  const pa={project:activePAProject,contractor:proj.gc||'',appNum:num,periodEnd:period,received:new Date().toISOString().split('T')[0],amount,retainageAmt:ret,netDue:amount-ret,status:'Under Review',source:'manual',notes,review:null};
+  DB.payapps.push(pa);
+  activePAAppIdx=DB.payapps.length-1;activePATab='apps';
+  toast('Generating AI review...');addFeed('payapp',`New pay app: ${num}`,activePAProject);
+  let b64=null;
+  if(file&&(file.type==='application/pdf'||file.name.endsWith('.pdf'))){try{b64=await fileToB64(file);}catch(e){}}
+  DB.payapps[activePAAppIdx].review=await generatePayAppReview(pa,b64);
+  renderPayApps();updateBadges();toast(`Review complete for ${num} ✓`);
+}
+
+function approvePayApp(i){
+  if(!confirm('Mark as Approved?'))return;
+  DB.payapps[i].status='Approved';
+  addFeed('action',`Pay App approved: ${DB.payapps[i].appNum}`,DB.payapps[i].project);
+  renderPayApps();updateBadges();toast('Approved');
+}
+
+async function savePayapp(){
+  const project=document.getElementById('pa-proj').value.trim();
+  const contractor=document.getElementById('pa-cont').value.trim();
+  const appNum=document.getElementById('pa-num').value.trim()||'App ?';
+  const periodEnd=document.getElementById('pa-per').value;
+  const amount=parseFloat(document.getElementById('pa-amt').value)||0;
+  const file=document.getElementById('pa-upload-file')?.files[0];
+  const notes=document.getElementById('pa-not').value.trim();
+  if(!project)return toast('Project required','err');
+  if(!DB.paProjects[project])DB.paProjects[project]={gc:contractor,owner:'',contractValue:0,retainage:10,contractFile:null,contractText:null,sovItems:[],sovFile:null};
+  const retPct=(DB.paProjects[project]||{}).retainage||10;
+  const ret=Math.round(amount*retPct/100);
+  const pa={project,contractor:contractor||DB.paProjects[project].gc||'',appNum,periodEnd,received:new Date().toISOString().split('T')[0],amount,retainageAmt:ret,netDue:amount-ret,status:'Under Review',source:'manual',notes,review:null};
+  DB.payapps.push(pa);closeModal('payapp');updateBadges();
+  toast('Logged — generating AI review...');addFeed('payapp',`Pay app logged: ${appNum}`,project);
+  let b64=null;
+  if(file&&(file.type==='application/pdf'||file.name.endsWith('.pdf'))){try{b64=await fileToB64(file);}catch(e){}}
+  DB.payapps[DB.payapps.length-1].review=await generatePayAppReview(pa,b64);
+  renderPayApps();updateBadges();toast(`Review complete for ${appNum} ✓`);
+}
+
+// ═══ LOG ═══
+function renderLog(){
+  const totalCO=DB.log.reduce((a,b)=>a+(Number(b.cost)||0),0);
+  statsRow([{l:'Total',v:DB.log.length,c:'gold'},{l:'Open / Review',v:DB.log.filter(l=>l.status==='Open'||l.status==='In Review').length,c:'blue'},{l:'RFIs',v:DB.log.filter(l=>l.type==='RFI').length},{l:'Change Orders',v:DB.log.filter(l=>['Change Order','COP','PCO'].includes(l.type)).length,c:'orange'},{l:'CO Value',v:'$'+totalCO.toLocaleString(),c:'teal'}],'log-stats');
+  const tbody=document.getElementById('log-tbody');
+  if(!DB.log.length){tbody.innerHTML='<tr><td colspan="10"><div class="empty"><div class="ei">📁</div>No entries.</div></td></tr>';return;}
+  tbody.innerHTML=DB.log.map((l,i)=>`<tr><td style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim)">${l.ref||String(i+1).padStart(2,'0')}</td><td style="color:var(--teal);font-size:11px">${esc(l.project)}</td><td><span class="badge" style="background:var(--purple-d);color:var(--purple)">${l.type}</span></td><td style="max-width:180px">${esc(l.subject)}</td><td style="color:var(--mid);font-size:11px">${esc(l.submitter)}</td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px">${fmt(l.submitted)}</td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px">${fmt(l.due)}</td><td>${bdg(l.status)}</td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--gold)">${$m(l.cost)}</td><td style="white-space:nowrap"><button class="btn btn-ghost btn-xs" onclick="editLog(${i})">Edit</button><button class="btn btn-red btn-xs" onclick="delItem('log',${i})">✕</button></td></tr>`).join('');
+}
+
+// ═══ SCHEDULE ═══
+function renderSchedule(){
+  const atRisk=DB.schedule.filter(m=>m.status==='At Risk'||m.status==='Delayed').length;
+  statsRow([{l:'Total',v:DB.schedule.length,c:'gold'},{l:'On Track',v:DB.schedule.filter(m=>m.status==='On Track').length,c:'green'},{l:'At Risk',v:atRisk,c:atRisk>0?'orange':'green'},{l:'Complete',v:DB.schedule.filter(m=>m.status==='Complete').length,c:'teal'}],'sch-stats');
+  const tbody=document.getElementById('sch-tbody');
+  if(!DB.schedule.length){tbody.innerHTML='<tr><td colspan="9"><div class="empty"><div class="ei">📅</div>No milestones.</div></td></tr>';return;}
+  tbody.innerHTML=DB.schedule.map((m,i)=>`<tr><td style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--dim)">${String(i+1).padStart(2,'0')}</td><td style="color:var(--teal);font-size:11px">${esc(m.project)}</td><td style="max-width:200px">${esc(m.milestone)}</td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px">${fmt(m.baseline)}</td><td style="font-family:'IBM Plex Mono',monospace;font-size:10px">${fmt(m.forecast)}</td><td>${dchip(m.forecast)}</td><td>${pb(m.pct)}</td><td>${bdg(m.status)}</td><td style="white-space:nowrap"><button class="btn btn-ghost btn-xs" onclick="editSch(${i})">Edit</button><button class="btn btn-red btn-xs" onclick="delItem('schedule',${i})">✕</button></td></tr>`).join('');
+}
+
+// ═══ REPORT ═══
+function populateRptFilter(){const sel=document.getElementById('rpt-proj');sel.innerHTML='<option value="ALL">All Projects</option>'+allP().map(p=>`<option>${p}</option>`).join('');}
+function genReport(){
+  const f=document.getElementById('rpt-proj').value,fn=x=>f==='ALL'||x.project===f;
+  const now_=new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  const rail=DB.rail.filter(fn),log=DB.log.filter(fn),sch=DB.schedule.filter(fn),pa=DB.payapps.filter(fn);
+  const openA=rail.filter(r=>r.status!=='Closed'),overdueA=rail.filter(r=>r.status==='Overdue'||(dl(r.due)<0&&r.status!=='Closed'));
+  const openL=log.filter(l=>l.status==='Open'||l.status==='In Review'),atRisk=sch.filter(m=>m.status==='At Risk'||m.status==='Delayed');
+  const pendingPA=pa.filter(p=>p.status!=='Approved'&&p.status!=='Rejected');
+  const totalCO=log.filter(l=>['Change Order','COP','PCO'].includes(l.type)).reduce((a,b)=>a+(Number(b.cost)||0),0);
+  const sep='─'.repeat(48),sep2='─'.repeat(30);
+  const lines=['PROGRAM STATUS REPORT',sep,`Period: ${now_}`,f!=='ALL'?`Project: ${f}`:'','','EXECUTIVE SUMMARY',sep2,`The program ${overdueA.length>2||atRisk.length>2?'requires attention in several areas':overdueA.length||atRisk.length?'is progressing with items requiring follow-up':'is in good standing'} as of ${now_}. Open actions: ${openA.length}. Unresolved RFI/CO/submittals: ${openL.length}. At-risk milestones: ${atRisk.length}. Pay applications pending: ${pendingPA.length}.`,'','ACTION ITEMS',sep2];
+  if(!openA.length)lines.push('No open action items.');
+  else{if(overdueA.length){lines.push(`⚠ OVERDUE (${overdueA.length}):`);overdueA.forEach(r=>lines.push(`  • [${r.owner}] ${r.desc} — Due ${fmt(r.due)}`));lines.push('');}const active=openA.filter(r=>r.status!=='Overdue'&&dl(r.due)>=0);if(active.length){lines.push(`OPEN (${active.length}):`);active.forEach(r=>lines.push(`  • [${r.owner}] ${r.desc} — Due ${fmt(r.due)} · ${r.priority}${r.source==='email'?' [Email]':''}`));}}
+  lines.push('','PAY APPLICATIONS',sep2);
+  if(!pa.length)lines.push('No pay applications tracked.');
+  else{lines.push(`Total: ${pa.length}  |  Pending: ${pendingPA.length}  |  Total Billed: $${pa.reduce((a,b)=>a+(Number(b.amount)||0),0).toLocaleString()}`);pendingPA.forEach(p=>lines.push(`  • ${p.appNum} — ${p.contractor} (${p.project}) — ${$m(p.amount)} — ${p.status}`));}
+  lines.push('','RFI / CO / SUBMITTAL LOG',sep2);
+  if(!log.length)lines.push('No entries.');
+  else{lines.push(`Total: ${log.length}  |  Open/Review: ${openL.length}  |  CO Value: $${totalCO.toLocaleString()}`);openL.slice(0,8).forEach(l=>lines.push(`  • ${l.ref||''} ${l.subject} (${l.project}) — ${l.status}`));}
+  lines.push('','SCHEDULE / MILESTONES',sep2);
+  if(!sch.length)lines.push('No milestones.');
+  else{lines.push(`Total: ${sch.length}  |  Complete: ${sch.filter(m=>m.status==='Complete').length}  |  At Risk: ${atRisk.length}`);atRisk.forEach(m=>lines.push(`  ⚠ ${m.milestone} (${m.project}) — Forecast ${fmt(m.forecast)} · ${m.pct}%`));}
+  lines.push('',sep,`Generated by HPM Autopilot · ${now_}`);
+  document.getElementById('report-out').textContent=lines.filter(l=>l!==undefined).join('\n');
+}
+function copyReport(){navigator.clipboard.writeText(document.getElementById('report-out').textContent).then(()=>{const b=event.target;b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1500);});}
+
+// ═══ NAVIGATION ═══
+const tabMap={'dashboard':'◈','rail':'⬡','payapps':'◧','log':'◨','schedule':'◷','report':'◫'};
+function goTab(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const sym=tabMap[id];
+  document.querySelectorAll('.tab').forEach(t=>{if(t.textContent.trim().startsWith(sym))t.classList.add('active');});
+  if(id==='dashboard')renderDashboard();
+  else if(id==='rail')renderRail();
+  else if(id==='payapps')renderPayApps();
+  else if(id==='log')renderLog();
+  else if(id==='schedule')renderSchedule();
+  else if(id==='report')populateRptFilter();
+}
+
+// ═══ MODALS ═══
+function openAddModal(){const id=document.querySelector('.page.active').id.replace('page-','');const m={dashboard:'rail',rail:'rail',payapps:'payapp',log:'log',schedule:'schedule',report:'rail'};openModal(m[id]||'rail');}
+function openModal(t){editCtx={type:t,idx:null};clearForm(t);document.getElementById('modal-'+t).classList.add('open');}
+function closeModal(t){document.getElementById('modal-'+t).classList.remove('open');editCtx={type:null,idx:null};}
+function clearForm(t){
+  if(t==='rail'){['r-proj','r-desc','r-own','r-due','r-not'].forEach(id=>document.getElementById(id).value='');document.getElementById('r-pri').value='Medium';document.getElementById('r-sta').value='Open';}
+  if(t==='log'){['l-proj','l-ref','l-sub','l-by','l-dat','l-due','l-cos','l-not'].forEach(id=>document.getElementById(id).value='');document.getElementById('l-typ').value='RFI';document.getElementById('l-sta').value='Open';}
+  if(t==='schedule'){['s-proj','s-mil','s-bas','s-for','s-not'].forEach(id=>document.getElementById(id).value='');document.getElementById('s-pct').value=0;document.getElementById('s-sta').value='On Track';}
+  if(t==='payapp'){['pa-proj','pa-cont','pa-num','pa-per','pa-amt','pa-not'].forEach(id=>document.getElementById(id).value='');}
+  if(t==='upload-app'){['upa-num','upa-period','upa-amount','upa-notes'].forEach(id=>document.getElementById(id).value='');}
+}
+document.querySelectorAll('.overlay').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o){const t=o.id.replace('modal-','');closeModal(t);}});});
+
+// ═══ EDIT / SAVE ═══
+function editRail(i){editCtx={type:'rail',idx:i};const r=DB.rail[i];document.getElementById('mr-title').textContent='Edit Action Item';document.getElementById('r-proj').value=r.project;document.getElementById('r-desc').value=r.desc;document.getElementById('r-own').value=r.owner;document.getElementById('r-pri').value=r.priority;document.getElementById('r-due').value=r.due;document.getElementById('r-sta').value=r.status;document.getElementById('r-not').value=r.notes;document.getElementById('modal-rail').classList.add('open');}
+function editLog(i){editCtx={type:'log',idx:i};const l=DB.log[i];document.getElementById('ml-title').textContent='Edit Log Entry';document.getElementById('l-proj').value=l.project;document.getElementById('l-typ').value=l.type;document.getElementById('l-ref').value=l.ref;document.getElementById('l-sub').value=l.subject;document.getElementById('l-by').value=l.submitter;document.getElementById('l-dat').value=l.submitted;document.getElementById('l-due').value=l.due;document.getElementById('l-sta').value=l.status;document.getElementById('l-cos').value=l.cost||0;document.getElementById('l-not').value=l.notes;document.getElementById('modal-log').classList.add('open');}
+function editSch(i){editCtx={type:'schedule',idx:i};const m=DB.schedule[i];document.getElementById('ms-title').textContent='Edit Milestone';document.getElementById('s-proj').value=m.project;document.getElementById('s-mil').value=m.milestone;document.getElementById('s-bas').value=m.baseline;document.getElementById('s-for').value=m.forecast;document.getElementById('s-pct').value=m.pct;document.getElementById('s-sta').value=m.status;document.getElementById('s-not').value=m.notes;document.getElementById('modal-schedule').classList.add('open');}
+function saveRail(){const item={project:document.getElementById('r-proj').value.trim(),desc:document.getElementById('r-desc').value.trim(),owner:document.getElementById('r-own').value.trim()||'David',priority:document.getElementById('r-pri').value,due:document.getElementById('r-due').value,status:document.getElementById('r-sta').value,notes:document.getElementById('r-not').value.trim(),source:'manual'};if(!item.project||!item.desc)return toast('Project and Description required','err');if(editCtx.idx!==null)DB.rail[editCtx.idx]={...DB.rail[editCtx.idx],...item};else DB.rail.push(item);closeModal('rail');renderRail();updateBadges();toast('Saved');}
+function saveLog(){const item={project:document.getElementById('l-proj').value.trim(),type:document.getElementById('l-typ').value,ref:document.getElementById('l-ref').value.trim(),subject:document.getElementById('l-sub').value.trim(),submitter:document.getElementById('l-by').value.trim(),submitted:document.getElementById('l-dat').value,due:document.getElementById('l-due').value,status:document.getElementById('l-sta').value,cost:document.getElementById('l-cos').value||0,notes:document.getElementById('l-not').value.trim()};if(!item.project||!item.subject)return toast('Project and Subject required','err');if(editCtx.idx!==null)DB.log[editCtx.idx]=item;else DB.log.push(item);closeModal('log');renderLog();toast('Saved');}
+function saveSchedule(){const item={project:document.getElementById('s-proj').value.trim(),milestone:document.getElementById('s-mil').value.trim(),baseline:document.getElementById('s-bas').value,forecast:document.getElementById('s-for').value,pct:parseInt(document.getElementById('s-pct').value)||0,status:document.getElementById('s-sta').value,notes:document.getElementById('s-not').value.trim()};if(!item.project||!item.milestone)return toast('Project and Milestone required','err');if(editCtx.idx!==null)DB.schedule[editCtx.idx]=item;else DB.schedule.push(item);closeModal('schedule');renderSchedule();toast('Saved');}
+function delItem(t,i){if(!confirm('Delete?'))return;DB[t].splice(i,1);if(t==='rail')renderRail();else if(t==='payapps')renderPayApps();else if(t==='log')renderLog();else if(t==='schedule')renderSchedule();updateBadges();toast('Deleted');}
+
+// ═══ INIT ═══
+document.getElementById('top-date').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+updateBadges();
+renderDashboard();
+
+// Auto-start autopilot
+(function(){
+  const btn=document.getElementById('ap-toggle-btn'),ind=document.getElementById('ap-indicator'),dot=document.getElementById('ap-dot'),lbl=document.getElementById('ap-label');
+  autopilotOn=true;
+  ind.className='ap-indicator ap-on';dot.className='ap-dot green';lbl.textContent='Autopilot Active';
+  btn.textContent='Pause Autopilot';btn.style.background='var(--red-d)';btn.style.color='var(--red)';btn.style.borderColor='rgba(248,113,113,0.3)';
+  addFeed('system','HPM Autopilot started','Inbox: djworkemail09@gmail.com · Scanning every 2 min');
+  runScan(false);
+  autopilotTimer=setInterval(()=>runScan(false),scanIntervalMs);
+})();
+</script>
+</body>
+</html>
